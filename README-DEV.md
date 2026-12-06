@@ -42,29 +42,26 @@ GalleryCleaner/
 │       ├── post_request.py
 │       └── post_response.py
 ├── scripts/
+│   ├── reset-installation.bat
+│   ├── reset-installation.sh
 │   ├── run.bat
 │   ├── run.sh
 │   ├── setup.bat
 │   └── setup.sh
+├── tests/
+│   ├── __init__.py
+│   └── test_gallery_cleaner.py
 ├── resources/
 │   ├── images/
-│   │   ├── arrow-28-64.ico
-│   │   ├── arrow-92-64.ico
-│   │   ├── check-mark-64.ico
-│   │   ├── rotate-64.ico
-│   │   ├── sinchronize-64.ico
-│   │   ├── stop-64.ico
-│   │   └── trash-10-64.ico
-│   ├── configuration.json
-│   ├── search_index.json
-│   └── search_index_reverse.json
+│   └── configuration.json
 ├── requirements.txt
+├── requirements-dev.txt
+├── pytest.ini
 ├── .gitignore
 ├── LICENSE
 ├── README.md
 └── README-DEV.md
 ```
-
 - `src/main.py` — the whole application: the startup dependency check, configuration loading, the CustomTkinter `App` window, image listing and display, rotation, preloading, trashing, and the DiskIdentifier and ServiceHandler HTTP client calls. It is a single module of about 1,390 lines.
 - `src/models/post_request.py` — the `PostRequest` dataclass (`url`, `body`, `timeout`, `headers`) used to build outgoing HTTP requests.
 - `src/models/post_response.py` — the `PostResponse` dataclass (status code, reason, body, body size, headers, parsed JSON) used to read HTTP responses.
@@ -108,7 +105,7 @@ GalleryCleaner is a desktop application and exposes no HTTP endpoints. The only 
 
 1. Install Python 3.10 or higher. `src/main.py` uses `X | None` union annotations that are evaluated at run time, and these require Python 3.10.
 2. Clone the repository.
-3. Create a virtual environment and activate it, or run the provided setup script (`scripts\setup.bat` on Windows, `bash scripts/setup.sh` on Unix-like systems), which creates `.venv` and installs the dependencies.
+3. Create a virtual environment and activate it, or run the provided setup script (`scripts\setup.bat` on Windows, `bash scripts/setup.sh` on Unix-like systems), which creates `.venv` and installs the dependencies. To discard a previous installation's per-installation artefacts (`.venv`, and `.env`/`logs/` when present) and start fresh, run `scripts\reset-installation.bat` or `bash scripts/reset-installation.sh` before re-running setup.
 4. Install the dependencies with `pip install -r requirements.txt` (`customtkinter`, `pillow`, and `send2trash`).
 5. Keep the repository layout intact. The application loads `resources/configuration.json` and the icons in `resources/images/` relative to the project root, and imports its modules from `src/`.
 6. Keep `resources/images/` populated so the button icons load. When an icon is missing, the corresponding button falls back to a text label and the application still runs.
@@ -193,3 +190,5 @@ GalleryCleaner reads `resources/configuration.json`. If the file is missing, unr
 ## Author
 
 - [LorenBll](https://github.com/LorenBll)
+
+

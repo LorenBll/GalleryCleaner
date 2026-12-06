@@ -32,7 +32,7 @@ Developer documentation: [README-DEV.md](README-DEV.md).
 
 1. Install Python 3.10 or higher. `src/main.py` uses `X | None` union annotations that are evaluated at run time, and these require Python 3.10.
 2. Clone the repository.
-3. Create a virtual environment and activate it, or run the provided setup script (`scripts\setup.bat` on Windows, `bash scripts/setup.sh` on Unix-like systems), which creates `.venv` and installs the dependencies.
+3. Create a virtual environment and activate it, or run the provided setup script (`scripts\setup.bat` on Windows, `bash scripts/setup.sh` on Unix-like systems), which creates `.venv` and installs the dependencies. To discard a previous installation's per-installation artefacts (`.venv`, and `.env`/`logs/` when present) and start fresh, run `scripts\reset-installation.bat` or `bash scripts/reset-installation.sh` before re-running setup.
 4. Install the dependencies with `pip install -r requirements.txt` (`customtkinter`, `pillow`, and `send2trash`).
 5. Keep the repository layout intact. The application loads `resources/configuration.json` and the icons in `resources/images/` relative to the project root, and imports its modules from `src/`.
 6. Keep `resources/images/` populated so the button icons load. When an icon is missing, the corresponding button falls back to a text label and the application still runs.
@@ -101,3 +101,4 @@ GalleryCleaner reads `resources/configuration.json`. If the file is missing, unr
 ## Author
 
 - [LorenBll](https://github.com/LorenBll)
+
