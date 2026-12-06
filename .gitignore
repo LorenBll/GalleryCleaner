@@ -29,8 +29,7 @@ Thumbs.db
 
 # Logs
 *.log
-logs/*
-!logs/.gitkeep
+logs/
 
 # Testing
 .pytest_cache/
