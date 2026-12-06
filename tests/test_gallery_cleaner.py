@@ -1,4 +1,4 @@
-"""Tests for GalleryCleaner models and pure utility logic."""
+"""Tests for GalleryCleaner utility logic."""
 
 from __future__ import annotations
 
@@ -129,7 +129,6 @@ def _install_gui_mocks() -> None:
         sys.modules["PIL"] = pil
         sys.modules["PIL.Image"] = pil_image
 
-    # tkinter is usually present, but mock minimal bits if missing.
     if "tkinter" not in sys.modules:
         tk = types.ModuleType("tkinter")
         tk.Event = object
@@ -142,22 +141,7 @@ def _install_gui_mocks() -> None:
 
 _install_gui_mocks()
 
-from models import PostRequest, PostResponse  # noqa: E402
 import main  # noqa: E402
-
-
-def test_post_request_defaults() -> None:
-    req = PostRequest(url="http://127.0.0.1:1")
-    assert req.url == "http://127.0.0.1:1"
-    assert req.body == b""
-    assert req.timeout == 30.0
-    assert req.headers == {}
-
-
-def test_post_response_shape() -> None:
-    resp = PostResponse(status_code=200, reason="OK", body="{}", body_size=2, headers={}, json_body={})
-    assert resp.status_code == 200
-    assert resp.json_body == {}
 
 
 def test_is_image_file_recognises_supported_extensions() -> None:
@@ -207,9 +191,8 @@ def test_load_configuration_defaults_when_missing(tmp_path: Path, monkeypatch: p
 
 def test_load_configuration_reads_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_path = tmp_path / "configuration.json"
-    config_path.write_text(json.dumps({"diskidentifierPort": 12345, "servicehandlerEnabled": False}), encoding="utf-8")
+    config_path.write_text(json.dumps({"someKey": True}), encoding="utf-8")
     monkeypatch.setattr(main, "CONFIG_PATH", config_path)
     monkeypatch.setattr(main, "_config_cache", None)
     config = main._load_configuration()
-    assert config["diskidentifierPort"] == 12345
-    assert config["servicehandlerEnabled"] is False
+    assert config["someKey"] is True

@@ -30,14 +30,11 @@ import time
 import os
 import json
 import logging
-import urllib.request
-import urllib.error
 from datetime import datetime
 from pathlib import Path
 from PIL import Image
 import send2trash
 
-from models import PostRequest, PostResponse
 
 logger = logging.getLogger(__name__)
 
@@ -80,38 +77,6 @@ class ToolTip:
         if tw:
             tw.destroy()
 
-
-
-def _send_request(request: PostRequest, method: str | None = None) -> PostResponse:
-    req = urllib.request.Request(
-        request.url,
-        data=request.body,
-        headers=request.headers,
-        method=method,
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=request.timeout) as resp:
-            body = resp.read().decode("utf-8")
-            json_body = json.loads(body) if body else None
-            return PostResponse(
-                status_code=resp.status,
-                reason=resp.reason,
-                body=body,
-                body_size=len(body),
-                headers=dict(resp.headers),
-                json_body=json_body,
-            )
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8")
-        json_body = json.loads(body) if body else None
-        return PostResponse(
-            status_code=exc.code,
-            reason=exc.reason,
-            body=body,
-            body_size=len(body),
-            headers=dict(exc.headers),
-            json_body=json_body,
-        )
 
 
 # ============================================================================
@@ -204,28 +169,8 @@ class App(ctk.CTk):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(0, weight=1)
         
-        # Load configuration
-        config = _load_configuration()
-        self.diskidentifier_port = config.get("diskidentifierPort", 49157)
-        if isinstance(self.diskidentifier_port, str) and self.diskidentifier_port.isdigit():
-            self.diskidentifier_port = int(self.diskidentifier_port)
-        if not isinstance(self.diskidentifier_port, int):
-            self.diskidentifier_port = 49157
-        self.servicehandler_enabled = config.get("servicehandlerEnabled", True)
-        if isinstance(self.servicehandler_enabled, str):
-            self.servicehandler_enabled = self.servicehandler_enabled.strip().lower() in ("true", "1", "yes")
-        self.servicehandler_port = config.get("servicehandlerPort", 49155)
-        if isinstance(self.servicehandler_port, str) and self.servicehandler_port.isdigit():
-            self.servicehandler_port = int(self.servicehandler_port)
-        if not isinstance(self.servicehandler_port, int):
-            self.servicehandler_port = 49155
-        
-        logger.info(
-            f"Starting GalleryCleaner: diskidentifier port={self.diskidentifier_port}, "
-            f"servicehandler enabled={self.servicehandler_enabled}, "
-            f"servicehandler port={self.servicehandler_port}"
-        )
-        
+        logger.info("Starting GalleryCleaner")
+
         # Create display layers
         self.create_layers()
         
@@ -806,14 +751,6 @@ class App(ctk.CTk):
         # Get the directory path from the input box
         directory_path = self.input_box.get().strip()
         
-        # Resolve ultimate absolute paths (DiskIdentifier hashes)
-        try:
-            directory_path = self._resolve_disk_identifier_path(directory_path)
-        except (ValueError, ConnectionError) as e:
-            logger.error(f"DiskIdentifier path resolution failed for '{directory_path}': {e}")
-            self.display_error(self.error_label, str(e))
-            return
-        
         # Check if input is empty
         if not directory_path:
             logger.warning("Directory submission rejected: empty path")
@@ -1287,81 +1224,6 @@ class App(ctk.CTk):
 
 
 
-    def _resolve_disk_identifier_path(self, path_str: str) -> str:
-        stripped = path_str.strip()
-        if not stripped:
-            return path_str
-
-        if "::" not in stripped:
-            return path_str
-
-        disk_identifier, _, relative_path = stripped.partition("::")
-        disk_identifier = disk_identifier.strip()
-        relative_path = relative_path.strip().lstrip("\\/")
-
-        if len(disk_identifier) == 64 and all(c in "0123456789abcdefABCDEF" for c in disk_identifier):
-            disk_root = self._locate_disk_identifier(disk_identifier)
-            logger.info(f"Resolved disk identifier '{disk_identifier[:16]}...' to '{disk_root}'")
-            if relative_path:
-                return os.path.join(disk_root, relative_path)
-            return disk_root
-
-        return path_str
-
-    def _locate_disk_identifier(self, identifier: str) -> str:
-        """Resolve a disk identifier to its root path, with ServiceHandler fallback."""
-        tried_ports = []
-
-        def _try_di(port: int) -> str | None:
-            tried_ports.append(port)
-            req = PostRequest(
-                url=f"http://127.0.0.1:{port}/api/disk/locate",
-                body=json.dumps({"disk_identifier": identifier}).encode("utf-8"),
-                timeout=5,
-                headers={"Content-Type": "application/json"},
-            )
-            resp = _send_request(req, method="GET")
-            if resp.status_code == 404:
-                error_msg = (
-                    f"Disk identifier '{identifier[:16]}...' not found by DiskIdentifier service. "
-                    "Make sure the disk is registered."
-                )
-                logger.error(error_msg)
-                raise ValueError(error_msg)
-            if resp.status_code == 200 and isinstance(resp.json_body, dict):
-                return resp.json_body.get("path", "")
-            return None
-
-        # Try configured port first
-        result = _try_di(self.diskidentifier_port)
-        if result:
-            return result
-
-        # Fallback: discover DiskIdentifier port via ServiceHandler (if enabled)
-        if self.servicehandler_enabled:
-            try:
-                req = PostRequest(
-                    url=f"http://127.0.0.1:{self.servicehandler_port}/api/question/service",
-                    body=json.dumps({"name": "DiskIdentifier"}).encode("utf-8"),
-                    timeout=5,
-                    headers={"Content-Type": "application/json"},
-                )
-                resp = _send_request(req)
-                if resp.status_code == 200 and isinstance(resp.json_body, dict):
-                    discovered_port = resp.json_body.get("port")
-                    if isinstance(discovered_port, int) and discovered_port not in tried_ports:
-                        result = _try_di(discovered_port)
-                        if result:
-                            return result
-            except Exception as e:
-                logger.warning(f"ServiceHandler discovery of DiskIdentifier port failed: {e}")
-
-        error_msg = (
-            f"DiskIdentifier service is not available on ports {tried_ports}. "
-            "Make sure DiskIdentifier is running and registered with ServiceHandler."
-        )
-        logger.error(error_msg)
-        raise ConnectionError(error_msg)
 
 
 def _setup_logging() -> None:
